@@ -1,0 +1,5 @@
+{
+  "name": "Formlabs Service Agent Assistant",
+  "description": "An AI-powered assistant for Formlabs Tier 1 Service Agents to draft professional, QA-compliant email responses to customer issues based on conversation history and uploaded images.",
+  "requestFramePermissions": []
+}
