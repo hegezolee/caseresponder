@@ -5,9 +5,11 @@ import { UploadIcon } from './icons/UploadIcon';
 interface InputPanelProps {
   conversationText: string;
   onConversationTextChange: (text: string) => void;
-  onImageChange: (file: File | null) => void;
-  imagePreviewUrl: string | null;
+  onImageChange: (files: File[]) => void;
+  uploadedImages: File[];
+  imagePreviewUrls: string[];
   onSubmit: () => void;
+  onClear: () => void;
   isLoading: boolean;
   selectedLanguage: string;
   onLanguageChange: (language: string) => void;
@@ -28,8 +30,10 @@ const InputPanel: React.FC<InputPanelProps> = ({
   conversationText,
   onConversationTextChange,
   onImageChange,
-  imagePreviewUrl,
+  uploadedImages,
+  imagePreviewUrls,
   onSubmit,
+  onClear,
   isLoading,
   selectedLanguage,
   onLanguageChange,
@@ -37,8 +41,8 @@ const InputPanel: React.FC<InputPanelProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files ? event.target.files[0] : null;
-    onImageChange(file);
+    const files = event.target.files ? Array.from(event.target.files) : [];
+    onImageChange(files);
   };
 
   const handleDragOver = (event: React.DragEvent<HTMLLabelElement>) => {
@@ -47,13 +51,31 @@ const InputPanel: React.FC<InputPanelProps> = ({
   
   const handleDrop = (event: React.DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
-    const file = event.dataTransfer.files ? event.dataTransfer.files[0] : null;
-    onImageChange(file);
+    const files = event.dataTransfer.files ? Array.from(event.dataTransfer.files) : [];
+    onImageChange(files);
+  };
+
+  const handleRemoveImage = (index: number) => {
+    const newImages = [...uploadedImages];
+    newImages.splice(index, 1);
+    onImageChange(newImages);
+    if (fileInputRef.current) {
+        fileInputRef.current.value = ""; 
+    }
   };
 
   return (
     <div className="bg-white p-6 rounded-lg shadow-lg flex flex-col space-y-6 h-full">
-      <h2 className="text-xl font-semibold text-gray-800 border-b pb-3">Customer Inquiry</h2>
+      <div className="flex justify-between items-center border-b pb-3">
+        <h2 className="text-xl font-semibold text-gray-800">Customer Inquiry</h2>
+        <button
+          onClick={onClear}
+          disabled={isLoading}
+          className="text-sm font-medium text-gray-600 hover:text-formlabs-blue disabled:text-gray-400 disabled:cursor-not-allowed transition-colors"
+        >
+          Clear Form
+        </button>
+      </div>
       
       <div className="flex-grow flex flex-col">
         <label htmlFor="conversation-text" className="block text-sm font-medium text-gray-700 mb-2">
@@ -95,7 +117,7 @@ const InputPanel: React.FC<InputPanelProps> = ({
           onDragOver={handleDragOver}
           onDrop={handleDrop}
         >
-          Upload Image (Optional):
+          Upload Images (Optional):
         </label>
         <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md">
           <div className="space-y-1 text-center">
@@ -105,8 +127,8 @@ const InputPanel: React.FC<InputPanelProps> = ({
                 htmlFor="file-upload"
                 className="relative cursor-pointer bg-white rounded-md font-medium text-formlabs-blue hover:text-blue-700 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-formlabs-blue"
               >
-                <span>Upload a file</span>
-                <input ref={fileInputRef} id="file-upload" name="file-upload" type="file" className="sr-only" onChange={handleFileChange} accept="image/*" />
+                <span>Upload files</span>
+                <input ref={fileInputRef} id="file-upload" name="file-upload" type="file" className="sr-only" onChange={handleFileChange} accept="image/*" multiple />
               </label>
               <p className="pl-1">or drag and drop</p>
             </div>
@@ -115,27 +137,32 @@ const InputPanel: React.FC<InputPanelProps> = ({
         </div>
       </div>
 
-      {imagePreviewUrl && (
-        <div className="relative">
-          <p className="text-sm font-medium text-gray-700 mb-2">Image Preview:</p>
-          <img src={imagePreviewUrl} alt="Preview" className="max-h-40 rounded-md border" />
-          <button
-            onClick={() => {
-              onImageChange(null);
-              if (fileInputRef.current) fileInputRef.current.value = "";
-            }}
-            className="absolute top-0 right-0 mt-2 mr-2 bg-red-500 text-white rounded-full p-1 text-xs leading-none hover:bg-red-600"
-            aria-label="Remove image"
-          >
-            &#x2715;
-          </button>
+      {imagePreviewUrls.length > 0 && (
+        <div>
+          <p className="text-sm font-medium text-gray-700 mb-2">Image Previews:</p>
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
+            {imagePreviewUrls.map((url, index) => (
+              <div key={url} className="relative group">
+                <img src={url} alt={`Preview ${index + 1}`} className="h-24 w-24 object-cover rounded-md border" />
+                <button
+                  onClick={() => handleRemoveImage(index)}
+                  className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-1 leading-none hover:bg-red-700 opacity-0 group-hover:opacity-100 transition-opacity"
+                  aria-label={`Remove image ${index + 1}`}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
       <button
         onClick={onSubmit}
         disabled={isLoading || !conversationText.trim()}
-        className="w-full bg-formlabs-blue text-white font-bold py-3 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition duration-300 ease-in-out flex items-center justify-center"
+        className="w-full bg-formlabs-blue text-white font-bold py-3 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition duration-300 ease-in-out flex items-center justify-center mt-auto"
       >
         {isLoading ? (
           <>
@@ -145,9 +172,7 @@ const InputPanel: React.FC<InputPanelProps> = ({
             </svg>
             Generating...
           </>
-        ) : (
-          'Generate Response'
-        )}
+        ) : 'Generate Response'}
       </button>
     </div>
   );

@@ -7,25 +7,42 @@ import { generateSupportEmail } from './services/geminiService';
 
 const App: React.FC = () => {
   const [conversationText, setConversationText] = useState<string>('');
-  const [uploadedImage, setUploadedImage] = useState<File | null>(null);
+  const [uploadedImages, setUploadedImages] = useState<File[]>([]);
   const [generatedEmail, setGeneratedEmail] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState<string>('English');
 
-  const handleImageChange = (file: File | null) => {
-    setUploadedImage(file);
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreviewUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+  const handleImageChange = (files: File[]) => {
+    setUploadedImages(files);
+    if (files.length > 0) {
+      const filePromises = Array.from(files).map(file => {
+        return new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            resolve(reader.result as string);
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+      
+      Promise.all(filePromises).then(urls => {
+        setImagePreviewUrls(urls);
+      });
+
     } else {
-      setImagePreviewUrl(null);
+      setImagePreviewUrls([]);
     }
   };
+  
+  const handleClearForm = useCallback(() => {
+    setConversationText('');
+    setUploadedImages([]);
+    setImagePreviewUrls([]);
+    setGeneratedEmail('');
+    setError(null);
+  }, []);
 
   const handleSubmit = useCallback(async () => {
     if (!conversationText.trim()) {
@@ -38,16 +55,16 @@ const App: React.FC = () => {
     setGeneratedEmail('');
 
     try {
-      const email = await generateSupportEmail(conversationText, uploadedImage, selectedLanguage);
+      const email = await generateSupportEmail(conversationText, uploadedImages, selectedLanguage);
       setGeneratedEmail(email);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-      setError(`Failed to generate email. Please check your API key and try again. Error: ${errorMessage}`);
+      setError(`Failed to generate email. Error: ${errorMessage}`);
       console.error(err);
     } finally {
       setIsLoading(false);
     }
-  }, [conversationText, uploadedImage, selectedLanguage]);
+  }, [conversationText, uploadedImages, selectedLanguage]);
 
   return (
     <div className="min-h-screen bg-formlabs-gray font-sans text-brand-dark">
@@ -58,8 +75,10 @@ const App: React.FC = () => {
             conversationText={conversationText}
             onConversationTextChange={setConversationText}
             onImageChange={handleImageChange}
-            imagePreviewUrl={imagePreviewUrl}
+            uploadedImages={uploadedImages}
+            imagePreviewUrls={imagePreviewUrls}
             onSubmit={handleSubmit}
+            onClear={handleClearForm}
             isLoading={isLoading}
             selectedLanguage={selectedLanguage}
             onLanguageChange={setSelectedLanguage}

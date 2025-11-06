@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { CopyIcon } from './icons/CopyIcon';
 
@@ -16,8 +17,26 @@ interface OutputPanelProps {
  * @returns A React node with the formatted text.
  */
 const processFormattedText = (text: string): React.ReactNode => {
-  // A single set to track seen URLs across all parts of the text
   const seenUrls = new Set<string>();
+
+  const getCanonicalUrl = (url: string): string => {
+    try {
+      const fullUrl = url.startsWith('http') ? url : `https://` + url;
+      const urlObj = new URL(fullUrl);
+      
+      const hostname = urlObj.hostname.toLowerCase().replace(/^www\./, '');
+      const pathname = urlObj.pathname.replace(/\/$/, '');
+      
+      return hostname + pathname;
+    } catch (e) {
+      // Fallback for potentially malformed URLs that the regex might capture
+      return url
+        .toLowerCase()
+        .replace(/^(https?:\/\/)?(www\.)?/, '')
+        .replace(/[\?#].*$/, '') // Aggressively remove query params and hash
+        .replace(/\/$/, '');
+    }
+  };
 
   /**
    * Finds URLs in a string, replacing the first occurrence of each unique URL with an <a> tag.
@@ -35,12 +54,13 @@ const processFormattedText = (text: string): React.ReactNode => {
         // Strip trailing punctuation to get the canonical URL for tracking
         const url = originalText.replace(/[\.,\)\!\?]+$/, '');
         const trailingPunctuation = originalText.substring(url.length);
+        const canonicalUrl = getCanonicalUrl(url);
 
-        if (seenUrls.has(url)) {
+        if (seenUrls.has(canonicalUrl)) {
           return originalText; // It's a duplicate, return as plain text
         }
         
-        seenUrls.add(url);
+        seenUrls.add(canonicalUrl);
         const href = url.startsWith('www.') ? `https://` + url : url;
 
         return (
